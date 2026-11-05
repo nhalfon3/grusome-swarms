@@ -17,9 +17,9 @@ import numpy as np
 from utils.config import *
 from agents import *
 
-os.system("taskset -p -c 0 %d" % (os.getpid()))
+# os.system("taskset -p -c 0 %d" % (os.getpid()))
 
-os.system("taskset -p 0xFFFFFFFF %d" % (os.getpid()))
+# os.system("taskset -p 0xFFFFFFFF %d" % (os.getpid()))
 # os.system("taskset -p -c 0-7,16-23 %d" % (os.getpid()))
 # os.system("taskset -p -c 8-15,24-31 %d" % (os.getpid()))
 

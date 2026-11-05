@@ -17,9 +17,9 @@ from PIL import Image
 from multiprocessing import Queue, Pool, Lock, Manager, Process
 from os.path import dirname, realpath, pardir
 
-os.system("taskset -p -c 0 %d" % (os.getpid()))
+# os.system("taskset -p -c 0 %d" % (os.getpid()))
 # os.system("taskset -p 0xFFFFFFFF %d" % (os.getpid()))
-os.system("taskset -p -c 8-15,24-31 %d" % (os.getpid()))
+# os.system("taskset -p -c 8-15,24-31 %d" % (os.getpid()))
 
 parser = argparse.ArgumentParser("Input width and #Agent")
 parser.add_argument('--map_width', type=int, default=10)
@@ -32,6 +32,7 @@ parser.add_argument('--gen_CasePool', action='store_true', default=False)
 parser.add_argument('--chosen_solver', type=str, default='ECBS')
 parser.add_argument('--w', type=float, default=1.1)
 parser.add_argument('--timeout', type=int, default=300)
+parser.add_argument('--num_processes', type=int, default=1)  # GRUsome: parallel CBS workers
 
 parser.add_argument('--num_caseSetup_pEnv', type=int, default=100)
 parser.add_argument('--ID_startMap', type=int, default=0)
@@ -84,7 +85,7 @@ class CasesGen:
         self.createFolder()
 
         self.pair_CasesPool = []
-        self.PROCESS_NUMBER = 1
+        self.PROCESS_NUMBER = config.num_processes  # GRUsome: was hard-coded to 1
         self.timeout = self.config.timeout
         print("Random Map: {}\t Generate CasePool:{}\t Timeout:{}\t Optimality:{}".format(self.random_map, self.config.gen_CasePool, self.timeout, self.config.w))
 

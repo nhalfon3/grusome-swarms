@@ -18,9 +18,9 @@ from multiprocessing import Queue, Pool, Lock, Manager, Process
 from os.path import dirname, realpath, pardir
 sys.setrecursionlimit(5000)
 
-os.system("taskset -p -c 0 %d" % (os.getpid()))
+# os.system("taskset -p -c 0 %d" % (os.getpid()))
 # os.system("taskset -p 0xFFFFFFFF %d" % (os.getpid()))
-os.system("taskset -p -c 8-15,24-31 %d" % (os.getpid()))
+# os.system("taskset -p -c 8-15,24-31 %d" % (os.getpid()))
 
 parser = argparse.ArgumentParser("Input width and #Agent")
 parser.add_argument('--map_width', type=int, default=10)

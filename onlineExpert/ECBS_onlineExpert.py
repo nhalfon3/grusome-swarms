@@ -92,13 +92,13 @@ class ComputeECBSSolution:
             command_dir = dirname(realpath(__file__))
             # print(command_dir)
             # command_dir = '/local/scratch/ql295/Data/Project/GraphNeural_Planner/onlineExpert'
-            command_file = os.path.join(command_dir, "ecbs")
-            # run ECBS
+            command_file = os.path.join(command_dir, "cbs")
+            # GRUsome: run CBS to match the original GNN paper (was ECBS -w 1.1).
+            # Output folder/file names still say ECBS because other code expects them.
             subprocess.call(
                 [command_file,
                  "-i", name_inputfile,
-                 "-o", name_outputfile,
-                 "-w", str(1.1)],
+                 "-o", name_outputfile],
                 cwd=command_dir)
             with open(name_outputfile) as output_file:
                 return yaml.safe_load(output_file)

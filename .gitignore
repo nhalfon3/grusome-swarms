@@ -13,3 +13,17 @@ Jupyter_test/
 Downloaded_Data/
 Data/
 Results/
+# GRUsome Swarms: planner programs are built per person by scripts/ice_build_expert.sh
+# (they load libraries from each person's own conda env, so never commit them)
+onlineExpert/cbs
+onlineExpert/ecbs
+onlineExpert/sipp
+onlineExpert/mapf_prioritized_sipp
+offlineExpert/cbs
+offlineExpert/ecbs
+offlineExpert/sipp
+offlineExpert/mapf_prioritized_sipp
+*.old
+# Datasets, checkpoints and logs live in ~/scratch, not in git
+Data/
+*.mat
