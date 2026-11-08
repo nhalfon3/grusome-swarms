@@ -10,7 +10,9 @@
 # Each person runs this themselves. The programs load libraries from YOUR 'mrp' env,
 # so never commit the compiled files and never delete the 'mrp' env.
 # Run from the repo root:  bash scripts/ice_build_expert.sh
-set -euo pipefail
+set -eo pipefail   # no -u: conda's activation scripts use unset variables
+# 'module' is not always defined in non-interactive scripts
+type module >/dev/null 2>&1 || source /etc/profile
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 module load anaconda3/2023.03

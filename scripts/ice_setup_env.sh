@@ -2,7 +2,9 @@
 # GRUsome Swarms: build the Python environment for the original GNN code on PACE ICE.
 # Run once per person, on an ICE node (any node; the GPU is only needed for the last check).
 # Tested Oct 27 2026 on an A100 80GB node.
-set -euo pipefail
+set -eo pipefail   # no -u: conda's activation scripts use unset variables
+# 'module' is not always defined in non-interactive scripts
+type module >/dev/null 2>&1 || source /etc/profile
 
 module load anaconda3/2023.03
 
