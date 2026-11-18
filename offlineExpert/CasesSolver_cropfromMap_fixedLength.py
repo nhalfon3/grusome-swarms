@@ -85,7 +85,7 @@ class CasesGen:
         self.createFolder()
 
         self.pair_CasesPool = []
-        self.PROCESS_NUMBER = 24config.num_processes  # GRUsome: was hard-coded to 1
+        self.PROCESS_NUMBER = config.num_processes  # GRUsome: was hard-coded to 1
         self.timeout = self.config.timeout
         print("Random Map: {}\t Generate CasePool:{}\t Timeout:{}\t Optimality:{}".format(self.random_map, self.config.gen_CasePool, self.timeout, self.config.w))
 
