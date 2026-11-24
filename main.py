@@ -143,6 +143,8 @@ def main():
     #               - dist_GSO_one      - dist_GSO >0 = 1
     #               - full_GSO          - fully connective graph
     arg_parser.add_argument('--LSTM_seq_len', type=int, default=8)
+    arg_parser.add_argument('--use_GRU', action='store_true', default=False)
+    arg_parser.add_argument('--gru_batch_size', type=int, default=16)
     arg_parser.add_argument('--LSTM_seq_padding', action='store_true', default=False)
     arg_parser.add_argument('--label_smoothing', type=float, default=0.0)
     arg_parser.add_argument('--bottleneckMode', type=str, default=None)

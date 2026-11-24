@@ -77,6 +77,8 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
 
             else:
                 from graphs.models.decentralplanner import DecentralPlannerNet
+            if self.config.use_GRU:
+                from graphs.models.decentralplanner_GRU import DecentralPlannerNetGRU as DecentralPlannerNet
             # self.test = self.test_single
 
         if self.config.test_num_processes == 0:
@@ -162,6 +164,8 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
         else:
             self.train_one_epoch = self.train_one_epoch_Batch
             self.test_step = self.test_step_Batch
+        if self.config.use_GRU:
+            self.train_one_epoch = self.train_one_epoch_GRU
 
         self.switch_toOnlineExpert = False
         self.summary_writer = SummaryWriter(log_dir=self.config.summary_dir, comment='NerualMAPP')
@@ -586,6 +590,49 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
                 self.summary_writer.add_scalar("iteration/loss", log_loss_avg, self.current_iteration)
                 loss_record = []
 
+
+    def train_one_epoch_GRU(self):
+        """
+        One epoch of training for the GRU model. Each batch holds whole cases; we walk
+        through their time steps in order so the memory carries from step to step, then
+        learn from the whole sequence at once (backpropagation through time).
+        """
+        self.model.train()
+        loss_record = []
+        for batch_idx, (X, Y, G, M) in enumerate(self.data_loader.train_loader):
+            X = X.to(self.config.device)   # B x T x N x 3 x 11 x 11
+            Y = Y.to(self.config.device)   # B x T x N x 5
+            G = G.to(self.config.device)   # B x T x N x N
+            M = M.to(self.config.device)   # B x T, True = real step, False = padding
+            (B, T, N) = X.shape[:3]
+
+            self.optimizer.zero_grad()
+            self.model.reset_memory()      # every case starts with an empty memory
+            loss_sum = 0
+            for t in range(T):
+                self.model.addGSO(G[:, t].clone())  # clone: addGSO edits its input in place
+                predict = self.model(X[:, t])                                   # (B*N) x 5
+                target = torch.max(Y[:, t].reshape(B * N, 5), 1)[1]
+                step_loss = F.cross_entropy(predict, target, reduction='none').view(B, N).mean(1)
+                loss_sum = loss_sum + (step_loss * M[:, t].float()).sum()      # ignore padded steps
+            loss = loss_sum / M.float().sum()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(self.model.parameters(), 5.0)
+            self.optimizer.step()
+
+            if batch_idx % self.config.log_interval == 0:
+                self.logger.info('Train {} on Epoch {}: [{}/{} ({:.0f}%)]\tLoss: {:.6f}'.format(
+                    self.config.exp_name, self.current_epoch, batch_idx * B,
+                    len(self.data_loader.train_loader.dataset),
+                    100. * batch_idx / len(self.data_loader.train_loader), loss.item()))
+            self.current_iteration += 1
+            loss_record.append(loss.item())
+            if self.current_iteration % self.config.log_loss_interval == 0:
+                self.summary_writer.add_scalar("iteration/loss", np.mean(np.asarray(loss_record)),
+                                               self.current_iteration)
+                loss_record = []
+        self.model.reset_memory()          # drop the training graph before testing starts
+
     def test_step_Batch(self):
         """
         One epoch of testing the accuracy of decision-making of each step
@@ -878,6 +925,8 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
         compare_makespan, compare_flowtime = self.robot.getOptimalityMetrics()
         currentStep = 0
 
+        if hasattr(self.model, 'reset_memory'):
+            self.model.reset_memory()
         Case_start = time.time()
         Time_cases_ForwardPass = []
         for step in range(maxstep):
@@ -1026,6 +1075,8 @@ def test_thread(thread_subid, thread_index, config, model, lock, task_queue,
                 compare_makespan, compare_flowtime = thread_robot.getOptimalityMetrics()
                 currentStep = 0
 
+                if hasattr(model, 'reset_memory'):
+                    model.reset_memory()
                 Case_start = time.process_time()
                 Time_cases_ForwardPass = []
                 for step in range(maxstep):

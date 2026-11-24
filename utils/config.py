@@ -135,6 +135,8 @@ def process_config(args):
     config.label_smoothing = args.label_smoothing
     config.attentionMode = args.attentionMode
     config.LSTM_seq_len = args.LSTM_seq_len
+    config.use_GRU = args.use_GRU
+    config.gru_batch_size = args.gru_batch_size
     config.LSTM_seq_padding = args.LSTM_seq_padding
 
     config.bottleneckMode = args.bottleneckMode
