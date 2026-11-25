@@ -14,6 +14,7 @@ from torch.utils.data import DataLoader
 from torch.utils import data
 
 from dataloader.statetransformer_Guidance import AgentState
+from utils.jamming import jamming_enabled, jam_gso
 
 
 class DecentralPlannerDataLoader:
@@ -170,6 +171,12 @@ class CreateDataset(data.Dataset):
 
         step_input_tensor = torch.from_numpy(input_tensor[id_step][:]).float()
         step_input_GSO = torch.from_numpy(input_GSO_sequence[id_step, :, :]).float()
+        if jamming_enabled(self.config, training=True):
+            # Fresh generator per sample: safe with multiple loader workers.
+            jammed, _ = jam_gso(input_GSO_sequence[id_step, :, :], self.config,
+                                np.random.default_rng(),
+                                positions=data_contents['inputState'][id_step])
+            step_input_GSO = torch.from_numpy(jammed).float()
         step_target = torch.from_numpy(target_sequence[id_step, :, :]).long()
 
         return step_input_tensor, step_target, step_input_GSO, tensor_map, ID_Map,ID_case

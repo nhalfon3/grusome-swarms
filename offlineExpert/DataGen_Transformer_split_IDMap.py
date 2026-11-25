@@ -60,7 +60,7 @@ args = parser.parse_args()
 class DataTransformer:
     def __init__(self, config):
         self.config = config
-        self.PROCESS_NUMBER = 4
+        self.PROCESS_NUMBER = 24
         self.num_agents = self.config.num_agents
         self.size_map = [self.config.map_w, self.config.map_w]
         self.label_density = str(self.config.map_density).split('.')[-1]

@@ -11,6 +11,7 @@ Weizhe Lin @ 11/08/2020
 '''
 
 import torch
+from utils.jamming import jamming_enabled, jam_gso, sample_zones
 
 import os
 import sys
@@ -179,6 +180,20 @@ class multiRobotSimNew:
         # Read and init agent positions
         self.start_positions = loadInput[0, 1, :, :].cpu().numpy()
         self.current_positions = self.start_positions.copy()
+
+        # Jamming: one random generator and one set of zones per episode.
+        # When testing, jam whenever --jam_mode is set; when training
+        # (validation runs), only with --jam_train.
+        self.jam_active = jamming_enabled(self.config, training=(self.config.mode == 'train'))
+        if self.jam_active:
+            seed = None
+            if self.config.jam_seed is not None:
+                # Same seed + same case -> same jamming, whichever process runs it.
+                seed = [int(self.config.jam_seed), int(np.asarray(ID_MAP).ravel()[0]),
+                        int(np.asarray(ID_case).ravel()[0])]
+            self.jam_rng = np.random.default_rng(seed)
+            self.jam_zones = sample_zones(self.config, self.jam_rng) \
+                if self.config.jam_mode == 'zone' else None
         # Read goal positions
         self.goal_positions = loadInput[0, 0, :, :].cpu().numpy()
         # save paths during the simulation
@@ -314,6 +329,10 @@ class multiRobotSimNew:
         # comm radius that ensure initial graph connected
         GSO, communicationRadius, graphConnected = self.getAdjacencyMatrix(step, store_PosAgents,
                                                                            self.communicationRadius)
+        if getattr(self, 'jam_active', False):
+            jammed, _ = jam_gso(GSO[0], self.config, self.jam_rng,
+                                positions=self.current_positions, zones=self.jam_zones)
+            GSO = jammed[None, :, :]
         GSO_tensor = torch.from_numpy(GSO)
 
         self.store_GSO.append(GSO)
