@@ -8,6 +8,8 @@ Main execution file for MAPF
 """
 
 import argparse
+import os
+from utils.jamming import add_jamming_args, copy_jamming_config
 import torch
 import random
 import numpy as np
@@ -28,7 +30,23 @@ from agents import *
 
 # Edit the env here
 os.environ["CUDA_DEVICE_ORDER"]="PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"]="0,1,2,3"
+# Use the GPU Slurm assigned; default to GPU 0 when run outside Slurm.
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
+
+def setup_jamming_config(config, args):
+    """Copy --jam_* settings onto config and keep each jamming setting's
+    test statistics in its own folder, so runs don't overwrite each other."""
+    copy_jamming_config(config, args)
+    if config.jam_mode != 'none':
+        if config.jam_mode == 'zone':
+            detail = config.jam_zones.replace(';', '_').replace(',', '-') or \
+                '{}x{}'.format(config.jam_num_zones, config.jam_zone_radius)
+        else:
+            detail = config.jam_prob
+        tag = 'jam_{}_{}{}'.format(config.jam_mode, detail, '_train' if config.jam_train else '')
+        config.result_statistics_dir = os.path.join(config.result_statistics_dir, tag)
+        os.makedirs(config.result_statistics_dir, exist_ok=True)
+
 
 def main():
     '''
@@ -190,6 +208,7 @@ def main():
 
     arg_parser.add_argument('--load_memory', action='store_true', default=False)
 
+    add_jamming_args(arg_parser)  # --jam_* options (utils/jamming.py)
     args = arg_parser.parse_args()
 
     if args.mode == 'test' and args.test_general:
@@ -203,6 +222,7 @@ def main():
             args.num_testset = args.list_num_testset[id_case]
             # parse the config json file
             config = process_config(args)
+            setup_jamming_config(config, args)
             # Create the Agent and pass all the configuration to it then run it..
             agent_class = globals()[config.agent]
             agent = agent_class(config)
@@ -212,6 +232,7 @@ def main():
 
         # parse the config json file
         config = process_config(args)
+        setup_jamming_config(config, args)
         # Create the Agent and pass all the configuration to it then run it..
         agent_class = globals()[config.agent]
         agent = agent_class(config)

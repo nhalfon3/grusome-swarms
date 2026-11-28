@@ -1,0 +1,1 @@
+{ "files.watcherExclude": { "**/Data/**": true }, "search.exclude": { "**/Data/**": true } }

@@ -1,0 +1,5 @@
+[INFO]: Accurracy(reachGoalnoCollision): 0.96 
+  DeteriorationRate(MakeSpan): 0.1382 
+  DeteriorationRate(FlowTime): 0.0795 
+  Rate(collisionPredictedinLoop): 0.727 
+  Rate(FailedReachGoalbyCollisionShielding): 0.0384 
