@@ -39,7 +39,7 @@ class DecentralPlannerDataLoader:
 
             if getattr(self.config, 'use_GRU', False):
                 from dataloader.sequence_dataset import SequenceDataset, pad_collate
-                self.train_loader = DataLoader(SequenceDataset(train_set), batch_size=self.config.gru_batch_size,
+                self.train_loader = DataLoader(SequenceDataset(train_set, self.config), batch_size=self.config.gru_batch_size,
                                                shuffle=True, num_workers=self.config.data_loader_workers,
                                                pin_memory=self.config.pin_memory, collate_fn=pad_collate)
             self.validStep_loader = DataLoader(validStep_set, batch_size=self.config.batch_size, shuffle=True,
