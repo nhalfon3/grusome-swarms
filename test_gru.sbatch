@@ -4,7 +4,7 @@
 #SBATCH -p ice-gpu
 #SBATCH --gres=gpu:v100:1
 #SBATCH --mem=64G
-#SBATCH -t 3:00:00
+#SBATCH -t 8:00:00
 #SBATCH -o logs/%x-%j.out
 # Tests the best checkpoint by default. For the final (last-epoch) checkpoint:
 #   CKPT=--lastest_epoch sbatch test_gnn.sbatch [--jam_* options]

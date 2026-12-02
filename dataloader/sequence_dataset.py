@@ -53,6 +53,7 @@ class SequenceDataset(data.Dataset):
 def pad_collate(batch):
     """Stack cases of different lengths. Short cases are padded with zeros;
     mask marks which steps are real (True) and which are padding (False)."""
+    batch = sorted(batch, key=lambda item: item[0].shape[0], reverse=True)  # longest case first
     T = max(x.shape[0] for x, _, _ in batch)
     B = len(batch)
     _, N, C, W, H = batch[0][0].shape

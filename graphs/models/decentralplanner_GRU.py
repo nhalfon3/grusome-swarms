@@ -24,6 +24,12 @@ class DecentralPlannerNetGRU(DecentralPlannerNet):
     def reset_memory(self):
         self.h = None
 
+    def keep_memory_rows(self, n_rows):
+        """Keep the memory of the first n_rows robots only (training: cases that
+        have ended are always last, because batches are sorted longest first)."""
+        if self.h is not None and self.h.shape[0] > n_rows:
+            self.h = self.h[:n_rows]
+
     def forward(self, inputTensor):
         (B, N, C, W, H) = inputTensor.shape
         x = inputTensor.reshape(B * N, C, W, H).to(self.config.device)

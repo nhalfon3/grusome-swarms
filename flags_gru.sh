@@ -3,7 +3,7 @@ source ~/scratch/magat_pathplanning/env.sh
 
 DATA=Data/FullCBS_R5
 CONFIG=configs/gru_cbs_r5.json
-TB_NAME=GRU_K3_CBS_R5_100ep
+TB_NAME=GRU_K3_CBS_R5_maskpad_100ep
 
 MODEL_FLAGS="--map_density 1 --map_w 20 --nGraphFilterTaps 3 --num_agents 10 --trained_num_agents 10 --commR 5 --GSO_mode dist_GSO --guidance Project_G --CNN_mode Default --batch_numAgent --use_GRU"
 

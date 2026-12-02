@@ -610,11 +610,17 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
             self.model.reset_memory()      # every case starts with an empty memory
             loss_sum = 0
             for t in range(T):
-                self.model.addGSO(G[:, t].clone())  # clone: addGSO edits its input in place
-                predict = self.model(X[:, t])                                   # (B*N) x 5
-                target = torch.max(Y[:, t].reshape(B * N, 5), 1)[1]
-                step_loss = F.cross_entropy(predict, target, reduction='none').view(B, N).mean(1)
-                loss_sum = loss_sum + (step_loss * M[:, t].float()).sum()      # ignore padded steps
+                # Cases are sorted longest first, so the b cases still running are rows 0..b-1.
+                # Only they go through the network: padded rows never reach BatchNorm.
+                b = int(M[:, t].sum().item())
+                if b == 0:
+                    break
+                self.model.keep_memory_rows(b * N)
+                self.model.addGSO(G[:b, t].clone())  # clone: addGSO edits its input in place
+                predict = self.model(X[:b, t])                                  # (b*N) x 5
+                target = torch.max(Y[:b, t].reshape(b * N, 5), 1)[1]
+                step_loss = F.cross_entropy(predict, target, reduction='none').view(b, N).mean(1)
+                loss_sum = loss_sum + step_loss.sum()
             loss = loss_sum / M.float().sum()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), 5.0)
