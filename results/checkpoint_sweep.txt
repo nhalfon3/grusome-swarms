@@ -1,0 +1,42 @@
+=== run 1796055752 file epoch 40 ===
+[INFO]: Checkpoint loaded successfully at (epoch 41) at (iteration 55601)
+[INFO]: Accurracy(reachGoalnoCollision): 0.7773 
+  DeteriorationRate(MakeSpan): 0.3425 
+  DeteriorationRate(FlowTime): 0.144 
+exit code 0 for file epoch 40
+=== run 1796055752 file epoch 36 ===
+[INFO]: Checkpoint loaded successfully at (epoch 37) at (iteration 49901)
+[INFO]: Accurracy(reachGoalnoCollision): 0.8028 
+  DeteriorationRate(MakeSpan): 0.3132 
+  DeteriorationRate(FlowTime): 0.1373 
+exit code 0 for file epoch 36
+=== run 1796055752 file epoch 44 ===
+[INFO]: Checkpoint loaded successfully at (epoch 45) at (iteration 61353)
+exit code 124 for file epoch 44
+=== run 1796055752 file epoch 48 ===
+[INFO]: Checkpoint loaded successfully at (epoch 49) at (iteration 67157)
+[INFO]: Accurracy(reachGoalnoCollision): 0.7127 
+  DeteriorationRate(MakeSpan): 0.3967 
+  DeteriorationRate(FlowTime): 0.1696 
+exit code 0 for file epoch 48
+=== run 1796247634 file epoch 32 ===
+[INFO]: Checkpoint loaded successfully at (epoch 33) at (iteration 44433)
+[INFO]: Accurracy(reachGoalnoCollision): 0.7927 
+  DeteriorationRate(MakeSpan): 0.3349 
+  DeteriorationRate(FlowTime): 0.1426 
+exit code 0 for file epoch 32
+=== run 1796247634 file epoch 36 ===
+[INFO]: Checkpoint loaded successfully at (epoch 37) at (iteration 50125)
+[INFO]: Accurracy(reachGoalnoCollision): 0.7773 
+  DeteriorationRate(MakeSpan): 0.3524 
+  DeteriorationRate(FlowTime): 0.149 
+exit code 0 for file epoch 36
+=== run 1796247634 file epoch 40 ===
+[INFO]: Checkpoint loaded successfully at (epoch 41) at (iteration 55869)
+exit code 124 for file epoch 40
+=== run 1796247634 file epoch 44 ===
+[INFO]: Checkpoint loaded successfully at (epoch 45) at (iteration 61665)
+[INFO]: Accurracy(reachGoalnoCollision): 0.6663 
+  DeteriorationRate(MakeSpan): 0.4482 
+  DeteriorationRate(FlowTime): 0.1914 
+exit code 0 for file epoch 44
