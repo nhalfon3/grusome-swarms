@@ -1,0 +1,6 @@
+Testing run 1796405313, checkpoint --best_epoch, jamming: none
+[INFO]: Accurracy(reachGoalnoCollision): 0.6741 
+  DeteriorationRate(MakeSpan): 0.4434 
+  DeteriorationRate(FlowTime): 0.1955 
+  Rate(collisionPredictedinLoop): 0.8547 
+  Rate(FailedReachGoalbyCollisionShielding): 0.325 
