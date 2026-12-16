@@ -70,6 +70,10 @@ def process_config(args):
     :return: config object(namespace)
     """
     config, _ = get_config_from_json(args.config)
+    # --run_dir NAME: keep this run's models, results and TensorBoard files in Data/NAME
+    if getattr(args, 'run_dir', ''):
+        config.save_data = os.path.join('./Data', args.run_dir) + '/'
+        config.save_tb_data = os.path.join(config.save_data, 'Tensorboard')
     print(" THE Configuration of your experiment ..")
 
     config.mode = args.mode
@@ -137,6 +141,9 @@ def process_config(args):
     config.LSTM_seq_len = args.LSTM_seq_len
     config.use_GRU = args.use_GRU
     config.gru_batch_size = args.gru_batch_size
+    config.gru_when_jammed = args.gru_when_jammed
+    config.gru_init_from = args.gru_init_from
+    config.gru_train_gnn = args.gru_train_gnn
     config.LSTM_seq_padding = args.LSTM_seq_padding
 
     config.bottleneckMode = args.bottleneckMode

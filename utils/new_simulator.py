@@ -199,6 +199,7 @@ class multiRobotSimNew:
         # save paths during the simulation
         self.path_list = []
         self.path_list.append(self.current_positions.copy())
+        self.jam_history = []       # which robots were jammed at each step
         self.path_matrix = None
 
         # print('position vector:', self.start_positions.shape, self.goal_positions.shape)
@@ -329,10 +330,14 @@ class multiRobotSimNew:
         # comm radius that ensure initial graph connected
         GSO, communicationRadius, graphConnected = self.getAdjacencyMatrix(step, store_PosAgents,
                                                                            self.communicationRadius)
+        # Which robots are jammed this step (all False without jamming). The model that
+        # only uses its GRU while jammed reads this through set_jam_mask().
+        self.jammed_robots = np.zeros(GSO.shape[-1], dtype=bool)
         if getattr(self, 'jam_active', False):
-            jammed, _ = jam_gso(GSO[0], self.config, self.jam_rng,
-                                positions=self.current_positions, zones=self.jam_zones)
+            jammed, self.jammed_robots = jam_gso(GSO[0], self.config, self.jam_rng,
+                                                 positions=self.current_positions, zones=self.jam_zones)
             GSO = jammed[None, :, :]
+        self.jam_history.append(self.jammed_robots.copy())   # saved with --log_anime, for plot_paths.py
         GSO_tensor = torch.from_numpy(GSO)
 
         self.store_GSO.append(GSO)
@@ -636,6 +641,13 @@ class multiRobotSimNew:
         f_sol.write("    cost: {}\n".format(int(self.flowtimePredict)))
         f_sol.write("    makespan: {}\n".format(int(self.makespanPredict)))
         f_sol.write("    succeed: {}\n".format(int(checkSuccess)))
+        # Robots that were jammed at each step (step: [robot numbers]), for plot_paths.py
+        jam_history = getattr(self, 'jam_history', [])
+        if any(j.any() for j in jam_history):
+            f_sol.write("jammed:\n")
+            for step, j in enumerate(jam_history):
+                if j.any():
+                    f_sol.write("    {}: {}\n".format(step, [int(i) for i in np.flatnonzero(j)]))
         f_sol.write("schedule:\n")
 
         for id_agent in range(self.config.num_agents):

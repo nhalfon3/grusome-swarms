@@ -41,6 +41,8 @@ def setup_jamming_config(config, args):
         if config.jam_mode == 'zone':
             detail = config.jam_zones.replace(';', '_').replace(',', '-') or \
                 '{}x{}'.format(config.jam_num_zones, config.jam_zone_radius)
+            if config.jam_zone_prob < 1.0:          # e.g. jam_zone_5x3.0_p0.5
+                detail += '_p{:g}'.format(config.jam_zone_prob)
         else:
             detail = config.jam_prob
         tag = 'jam_{}_{}{}'.format(config.jam_mode, detail, '_train' if config.jam_train else '')
@@ -163,6 +165,15 @@ def main():
     arg_parser.add_argument('--LSTM_seq_len', type=int, default=8)
     arg_parser.add_argument('--use_GRU', action='store_true', default=False)
     arg_parser.add_argument('--gru_batch_size', type=int, default=16)
+    arg_parser.add_argument('--gru_when_jammed', action='store_true', default=False,
+                            help='use the GRU memory only for jammed robots (needs --use_GRU)')
+    arg_parser.add_argument('--gru_init_from', type=str, default='',
+                            help='trained GNN checkpoint (.pth.tar) to start from (with --gru_when_jammed)')
+    arg_parser.add_argument('--gru_train_gnn', action='store_true', default=False,
+                            help='with --gru_when_jammed: also fine-tune the GNN instead of freezing it')
+    arg_parser.add_argument('--run_dir', type=str, default='',
+                            help='save models, results and TensorBoard files under Data/<run_dir> '
+                                 '(the dataset still comes from data_root)')
     arg_parser.add_argument('--LSTM_seq_padding', action='store_true', default=False)
     arg_parser.add_argument('--label_smoothing', type=float, default=0.0)
     arg_parser.add_argument('--bottleneckMode', type=str, default=None)
@@ -208,7 +219,7 @@ def main():
 
     arg_parser.add_argument('--load_memory', action='store_true', default=False)
 
-    add_jamming_args(arg_parser)  # --jam_* options (utils/jamming.py)
+    add_jamming_args(arg_parser)  # GRUsome update for jamming 
     args = arg_parser.parse_args()
 
     if args.mode == 'test' and args.test_general:
