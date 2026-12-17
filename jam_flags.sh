@@ -1,11 +1,13 @@
 # Settings every jamming job uses. jam_run_all.sh sets MODEL (gnn or gru) and the
 # values from run_settings.sh; run by hand, it reads run_settings.sh itself.
 
-# Environment: PyTorch 1.7.1. (Not env.sh: that one moves into your other folder,
-# and these jobs must run the code in this folder.)
-module load anaconda3
-eval "$(conda shell.bash hook)"
-conda activate ~/scratch/magat171-env
+# Environment: the one you named in GRUSOME_ENV, else the one already active,
+# else ~/scratch/magat171-env. "module" is used only where it exists (e.g. PACE).
+if [ -n "${GRUSOME_ENV:-}" ] || [ -z "${CONDA_PREFIX:-}" ] || [ "${CONDA_DEFAULT_ENV:-}" = base ]; then
+  command -v module >/dev/null 2>&1 && module load anaconda3
+  eval "$(conda shell.bash hook)"
+  conda activate "${GRUSOME_ENV:-$HOME/scratch/magat171-env}"
+fi
 export LD_LIBRARY_PATH=$CONDA_PREFIX/lib:$LD_LIBRARY_PATH
 
 # Read run_settings.sh, then keep any value the launch passed in (jam_run_all.sh
@@ -18,7 +20,7 @@ MODEL=${MODEL:-gru}
 DATA=Data/FullCBS_R5                  # shared dataset (a link to your other folder's data)
 SAVE=Data/$RUN_NAME                   # this run's models, results and TensorBoard files
 
-# Same settings as the team's GNN baseline (K=3, commR 5, CBS data)
+# Same settings as the GRUSomes GNN baseline (K=3, commR 5, CBS data)
 COMMON_FLAGS="--map_density 1 --map_w 20 --nGraphFilterTaps 3 --num_agents 10 --trained_num_agents 10 \
   --commR 5 --GSO_mode dist_GSO --guidance Project_G --CNN_mode Default --batch_numAgent --run_dir $RUN_NAME"
 JAM_FLAGS="--jam_mode zone --jam_num_zones $JAM_ZONES --jam_zone_radius $JAM_R --jam_zone_prob $JAM_P"

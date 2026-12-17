@@ -5,7 +5,7 @@
 #SBATCH -t 12:00:00
 #SBATCH -o logs/%x-%j.out
 set -eo pipefail
-source ~/scratch/magat_pathplanning/flags_gnn.sh
+source ./jam_flags.sh
 D=../$DATA
 cd offlineExpert
 start_watchdog 30 4000000          # baseline: kill cbs after 30 s or 4 GB
