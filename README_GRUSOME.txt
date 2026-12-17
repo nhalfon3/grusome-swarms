@@ -17,7 +17,7 @@ Steps to Run:
         ls Data
         ls Data/*/experiments/*/K3_HS0/*/checkpoints
     4. Set up the test parameters and flags 
-        RUN=GRU_Jam_replicate_results # What you want the run to be called
+        RUN=Jam_GRU_On
         ID=$(ls Data/$RUN/experiments/dcpOEjamGRU_map20x20_rho1_10Agent/K3_HS0)
         read TR TE VA < Data/FullCBS_R5/split_counts.txt
         MODEL="--map_density 1 --map_w 20 --nGraphFilterTaps 3 --num_agents 10 --trained_num_agents 10 --commR 5 --GSO_mode dist_GSO --guidance Project_G --CNN_mode Default --batch_numAgent --use_GRU --gru_when_jammed --run_dir $RUN"
