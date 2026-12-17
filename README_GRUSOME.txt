@@ -12,7 +12,7 @@ Steps to Run:
         pip install "numpy==1.23.5" "scipy<1.11" "matplotlib<3.8" easydict tensorboardX tensorboard pyyaml \
         scikit-image scikit-learn pandas hashids torchsummaryX opencv-python-headless hdf5storage Pillow imageio-ffmpeg
         python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
-    3. Untar the attached training weights 
+    3. Untar the attached training weights (Must be done in the cloned repo) 
         tar xzf /path/to/grusome_test_package.tar.gz
         ls Data
         ls Data/*/experiments/*/K3_HS0/*/checkpoints
@@ -24,7 +24,11 @@ Steps to Run:
         TEST="--mode test --test_general --log_time_trained $ID --trained_map_w 20 --trained_map_density 1 --list_map_w 20 --list_agents 10 --list_num_testset $TE --action_select exp_multinorm --test_num_processes 2"
         JAM="--jam_mode zone --jam_num_zones 5 --jam_zone_radius 3 --jam_seed 0"
         echo "model $ID, $TE test cases"
-    5. Run a test with no jamming (Baseline)       
+    5. Make log directory (Must be done in the cloned repo) 
+        mkdir -p logs
+    6. Run a test with no jamming       
         python main.py configs/gru_jam_cbs_r5.json $TEST --best_epoch $MODEL 2>&1 | tee logs/test_clean.log
-    6. Run a test with the same jamming as our report (5 jammers with a radius of 3 and probaility of 50%)python main.py configs/gru_jam_cbs_r5.json $TEST --best_epoch $MODEL \
-        python main.py configs/gru_jam_cbs_r5.json $TEST --best_epoch $MODEL \--jam_mode zone --jam_num_zones 5 --jam_zone_radius 3 --jam_zone_prob 0.5 --jam_seed 0 2>&1 | tee logs/test_p0.5.log
+    7. Run a test with the same jamming as our report (5 jammers with a radius of 3 and probaility of 50%)
+        python main.py configs/gru_jam_cbs_r5.json $TEST --best_epoch $MODEL $JAM --jam_zone_prob 0.5 2>&1 | tee logs/test_p0.5.log
+    8. Jump with joy and look at your results 
+        grep -H -A1 "Accurracy" logs/test_*.log
