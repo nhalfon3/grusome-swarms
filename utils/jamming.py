@@ -28,18 +28,22 @@ def add_jamming_args(arg_parser):
     arg_parser.add_argument('--jam_zones', type=str, default='')
     arg_parser.add_argument('--jam_num_zones', type=int, default=1)
     arg_parser.add_argument('--jam_zone_radius', type=float, default=3.0)
+    arg_parser.add_argument('--jam_zone_prob', type=float, default=1.0,
+                            help="zone mode: chance, each step, that a robot inside a zone is cut off "
+                                 "(each robot rolls separately). 1.0 = always cut off while inside")
     arg_parser.add_argument('--jam_train', action='store_true', default=False, help='also jam during training (robust training)')
     arg_parser.add_argument('--jam_seed', type=int, default=None)
 
 
 def copy_jamming_config(config, args):
-    # Copy the jamming-related command-line arguments into the config object so the rest of the repo can read them.
-    for k in ['jam_mode', 'jam_prob', 'jam_zones', 'jam_num_zones', 'jam_zone_radius', 'jam_train', 'jam_seed']:
+    # Copy the jamming-related command-line arguments into the config object so the rest of the repo can read them
+    for k in ['jam_mode', 'jam_prob', 'jam_zones', 'jam_num_zones', 'jam_zone_radius', 'jam_zone_prob',
+              'jam_train', 'jam_seed']:
         setattr(config, k, getattr(args, k))
 
 
 def jamming_enabled(config, training=False):
-    # Return True if jamming is enabled for this run. In training, only return True if --jam_train was also given.
+    # Return True if jamming is enabled for this run. In training, only return True if --jam_train was also given
     mode = getattr(config, 'jam_mode', 'none')
     if mode == 'none':
         return False
@@ -79,12 +83,10 @@ def sample_zones(config, rng):
 
 def normalize_adjacency(W, symmetric_norm):
     W = W.copy()                      
-
     # If every link was jammed there is nothing to scale (and dividing by
     # an eigenvalue of 0 would crash), so return the all-zero matrix.
     if not np.any(W):
         return W
-
     if symmetric_norm:
         deg = np.sum(W, axis=1)        
         zero_deg = np.nonzero(np.abs(deg) < ZERO_TOL)[0]
@@ -93,7 +95,6 @@ def normalize_adjacency(W, symmetric_norm):
         inv_sqrt[zero_deg] = 0.
         D = np.diag(inv_sqrt)
         W = D @ W @ D                
-
     is_sym = np.allclose(W, W.T)
     eig = np.linalg.eigvalsh(W) if is_sym else np.linalg.eigvals(W)
     max_eig = np.max(np.real(eig))
@@ -112,24 +113,17 @@ def jam_gso(gso, config, rng, positions=None, zones=None):
     N = gso.shape[-1]                  
     A = (np.abs(gso) > ZERO_TOL).astype(np.float64)
     jammed_robots = np.zeros(N, dtype=bool)
-
     if mode == 'link':
         # Roll a random number for every pair of robots. Pairs that roll
         # below jam_prob lose their link.
         fail = rng.random((N, N)) < config.jam_prob
-        # The matrix has two entries per pair: [i, j] and [j, i].
-        # Keep only the upper triangle (i < j) so each pair is rolled once,
-        # then mirror it so the link fails in BOTH directions.
-        # (A real jammer blocks the channel, not just one direction.)
         fail = np.triu(fail, 1)
         fail = fail | fail.T
         A[fail] = 0.                 
-
     elif mode == 'robot':
-        # Roll once per robot. Robots that roll below jam_prob are silenced.
-        # The actual cutting happens below, shared with 'zone' mode.
+        # Roll once per robot. Robots that roll below jam_prob are silenced
+        # The actual cutting happens below, shared with 'zone' mode
         jammed_robots = rng.random(N) < config.jam_prob
-
     elif mode == 'zone':
         if positions is None:
             raise ValueError("jam_mode='zone' needs robot positions")
@@ -137,14 +131,15 @@ def jam_gso(gso, config, rng, positions=None, zones=None):
             zones = sample_zones(config, rng)
         pos = np.asarray(positions, dtype=np.float64).reshape(N, 2)
         # For each zone, measure every robot's straight-line distance to
-        # the zone centre. Robots within the radius are jammed.
-        # |= means "jammed if inside ANY zone".
+        # the zone centre. Robots within the radius are jammed
         for (x, y, r) in zones:
             d = np.sqrt((pos[:, 0] - x) ** 2 + (pos[:, 1] - y) ** 2)
             jammed_robots |= d <= r
-
+        zone_prob = float(getattr(config, 'jam_zone_prob', 1.0))
+        if zone_prob < 1.0:
+            jammed_robots &= rng.random(N) < zone_prob
     A[jammed_robots, :] = 0.
     A[:, jammed_robots] = 0.
     np.fill_diagonal(A, 0.)
-    # Re-scale the remaining links into the format the model expects.
+    # Re-scale the remaining links into the format the model expects
     return normalize_adjacency(A, getattr(config, 'symmetric_norm', False)), jammed_robots

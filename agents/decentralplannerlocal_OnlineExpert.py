@@ -45,6 +45,7 @@ from utils.metrics import MonitoringMultiAgentPerformance
 from graphs.losses.cross_entropy import CrossEntropyLoss
 from graphs.losses.regularizer import L1Regularizer, L2Regularizer
 from utils.misc import print_cuda_statistics
+from utils.jamming import jamming_enabled
 
 cudnn.benchmark = True
 
@@ -77,6 +78,10 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
 
             else:
                 from graphs.models.decentralplanner import DecentralPlannerNet
+            if self.config.use_GRU:
+                from graphs.models.decentralplanner_GRU import DecentralPlannerNetGRU as DecentralPlannerNet
+            if getattr(self.config, 'gru_when_jammed', False):
+                from graphs.models.decentralplanner_GRU_jammed import DecentralPlannerNetJamGRU as DecentralPlannerNet
             # self.test = self.test_single
 
         if self.config.test_num_processes == 0:
@@ -92,6 +97,8 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
 
         self.model = DecentralPlannerNet(self.config)
         self.logger.info("Model: \n".format(print(self.model)))
+        if getattr(self.config, 'gru_when_jammed', False):
+            self.setup_gru_when_jammed()
 
         # define data_loader
         self.data_loader = DecentralPlannerDataLoader(config=config)
@@ -102,7 +109,9 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
         self.l2_reg = L2Regularizer(self.model)
 
         # define optimizers
-        self.optimizer = optim.Adam(self.model.parameters(), lr=self.config.learning_rate,
+        # Only weights that train (all of them, except a frozen GNN with --gru_when_jammed).
+        trainable = [p for p in self.model.parameters() if p.requires_grad]
+        self.optimizer = optim.Adam(trainable, lr=self.config.learning_rate,
                                     weight_decay=self.config.weight_decay)
         print(self.config.weight_decay)
         self.scheduler = optim.lr_scheduler.CosineAnnealingLR(self.optimizer, T_max=self.config.max_epoch, eta_min=1e-6)
@@ -162,6 +171,8 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
         else:
             self.train_one_epoch = self.train_one_epoch_Batch
             self.test_step = self.test_step_Batch
+        if self.config.use_GRU:
+            self.train_one_epoch = self.train_one_epoch_GRU
 
         self.switch_toOnlineExpert = False
         self.summary_writer = SummaryWriter(log_dir=self.config.summary_dir, comment='NerualMAPP')
@@ -250,6 +261,36 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
         except OSError as e:
             self.logger.info("No checkpoint exists from '{}'. Skipping...".format(self.config.checkpoint_dir))
             self.logger.info("**First time to train**")
+
+    def setup_gru_when_jammed(self):
+        """GNN + GRU used only while jammed: start from a trained GNN and freeze it."""
+        if not self.config.use_GRU:
+            raise ValueError("--gru_when_jammed needs --use_GRU (it trains on whole cases)")
+        if self.config.mode == 'train' and not jamming_enabled(self.config, training=True):
+            raise ValueError("--gru_when_jammed only learns from jammed robots: also pass --jam_train "
+                             "and the --jam_mode/--jam_* settings to train with")
+        if self.config.mode == 'train' and not self.config.con_train:
+            path = getattr(self.config, 'gru_init_from', '')
+            if path:
+                checkpoint = torch.load(path, map_location='cpu')
+                result = self.model.load_state_dict(checkpoint['state_dict'], strict=False)
+                missing = [k for k in result.missing_keys
+                           if not (k.startswith('gru.') or k.startswith('jam_proj.'))]
+                if missing or result.unexpected_keys:
+                    raise ValueError("{} is not a GNN checkpoint of the same shape. Missing: {} "
+                                     "Unexpected: {}".format(path, missing, result.unexpected_keys))
+                self.logger.info("Started from trained GNN {} (epoch {})".format(
+                    path, checkpoint.get('epoch', '?')))
+            else:
+                self.logger.info("WARNING: --gru_when_jammed without --gru_init_from: the GNN starts "
+                                 "untrained" + ("" if self.config.gru_train_gnn else
+                                                " and is frozen, so it will never learn. Pass --gru_init_from."))
+        if self.model.freeze_gnn:
+            self.model.freeze_gnn_weights()
+        n_train = sum(p.numel() for p in self.model.parameters() if p.requires_grad)
+        n_all = sum(p.numel() for p in self.model.parameters())
+        self.logger.info("GRU used only while jammed: training {} of {} weights ({})".format(
+            n_train, n_all, "GNN frozen" if self.model.freeze_gnn else "GNN fine-tuned too"))
 
     def load_checkpoint(self, epoch, lastest=True, best=False):
         """
@@ -586,6 +627,72 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
                 self.summary_writer.add_scalar("iteration/loss", log_loss_avg, self.current_iteration)
                 loss_record = []
 
+
+    def train_one_epoch_GRU(self):
+        """
+        One epoch of training for the GRU model. Each batch holds whole cases; we walk
+        through their time steps in order so the memory carries from step to step, then
+        learn from the whole sequence at once (backpropagation through time).
+        """
+        self.model.train()
+        loss_record = []
+        jam_only = getattr(self.config, 'gru_when_jammed', False)   # learn only from jammed robots
+        for batch_idx, (X, Y, G, M, J) in enumerate(self.data_loader.train_loader):
+            X = X.to(self.config.device)   # B x T x N x 3 x 11 x 11
+            Y = Y.to(self.config.device)   # B x T x N x 5
+            G = G.to(self.config.device)   # B x T x N x N
+            M = M.to(self.config.device)   # B x T, True = real step, False = padding
+            J = J.to(self.config.device)   # B x T x N, True = robot jammed at that step
+            (B, T, N) = X.shape[:3]
+
+            self.optimizer.zero_grad()
+            self.model.reset_memory()      # every case starts with an empty memory
+            loss_sum = 0
+            n_jammed = 0
+            for t in range(T):
+                # Cases are sorted longest first, so the b cases still running are rows 0..b-1.
+                # Only they go through the network: padded rows never reach BatchNorm.
+                b = int(M[:, t].sum().item())
+                if b == 0:
+                    break
+                self.model.keep_memory_rows(b * N)
+                if hasattr(self.model, 'set_jam_mask'):
+                    self.model.set_jam_mask(J[:b, t])
+                self.model.addGSO(G[:b, t].clone())  # clone: addGSO edits its input in place
+                predict = self.model(X[:b, t])                                  # (b*N) x 5
+                target = torch.max(Y[:b, t].reshape(b * N, 5), 1)[1]
+                robot_loss = F.cross_entropy(predict, target, reduction='none')  # (b*N)
+                if jam_only:
+                    # Unjammed robots use the frozen GNN, so only jammed robots can teach the GRU.
+                    w = J[:b, t].reshape(b * N).float()
+                    loss_sum = loss_sum + (robot_loss * w).sum()
+                    n_jammed += int(w.sum().item())
+                else:
+                    loss_sum = loss_sum + robot_loss.view(b, N).mean(1).sum()
+            if jam_only:
+                if n_jammed == 0:              # no robot was jammed in this batch: nothing to learn
+                    self.model.reset_memory()
+                    continue
+                loss = loss_sum / n_jammed
+            else:
+                loss = loss_sum / M.float().sum()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(self.model.parameters(), 5.0)
+            self.optimizer.step()
+
+            if batch_idx % self.config.log_interval == 0:
+                self.logger.info('Train {} on Epoch {}: [{}/{} ({:.0f}%)]\tLoss: {:.6f}'.format(
+                    self.config.exp_name, self.current_epoch, batch_idx * B,
+                    len(self.data_loader.train_loader.dataset),
+                    100. * batch_idx / len(self.data_loader.train_loader), loss.item()))
+            self.current_iteration += 1
+            loss_record.append(loss.item())
+            if self.current_iteration % self.config.log_loss_interval == 0:
+                self.summary_writer.add_scalar("iteration/loss", np.mean(np.asarray(loss_record)),
+                                               self.current_iteration)
+                loss_record = []
+        self.model.reset_memory()          # drop the training graph before testing starts
+
     def test_step_Batch(self):
         """
         One epoch of testing the accuracy of decision-making of each step
@@ -878,6 +985,8 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
         compare_makespan, compare_flowtime = self.robot.getOptimalityMetrics()
         currentStep = 0
 
+        if hasattr(self.model, 'reset_memory'):
+            self.model.reset_memory()
         Case_start = time.time()
         Time_cases_ForwardPass = []
         for step in range(maxstep):
@@ -887,6 +996,8 @@ class DecentralPlannerAgentLocalWithOnlineExpert(BaseAgent):
             currentStateGPU = currentState.to(self.config.device)
 
             gso = self.robot.getGSO(step)
+            if hasattr(self.model, 'set_jam_mask'):
+                self.model.set_jam_mask(getattr(self.robot, 'jammed_robots', None))
             gsoGPU = gso.to(self.config.device)
             self.model.addGSO(gsoGPU)
             # self.model.addGSO(gsoGPU.unsqueeze(0))
@@ -1026,12 +1137,16 @@ def test_thread(thread_subid, thread_index, config, model, lock, task_queue,
                 compare_makespan, compare_flowtime = thread_robot.getOptimalityMetrics()
                 currentStep = 0
 
+                if hasattr(model, 'reset_memory'):
+                    model.reset_memory()
                 Case_start = time.process_time()
                 Time_cases_ForwardPass = []
                 for step in range(maxstep):
                     currentStep = step + 1
                     currentState = thread_robot.getCurrentState()
                     gso = thread_robot.getGSO(step)
+                    if hasattr(model, 'set_jam_mask'):
+                        model.set_jam_mask(getattr(thread_robot, 'jammed_robots', None))
 
                     # lock.acquire() # Lock GPU
 

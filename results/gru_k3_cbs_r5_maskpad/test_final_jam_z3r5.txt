@@ -1,0 +1,6 @@
+Testing run 1796247634, checkpoint --lastest_epoch, jamming: --jam_mode zone --jam_num_zones 3 --jam_zone_radius 5 --jam_seed 0
+[INFO]: Accurracy(reachGoalnoCollision): 0.538 
+  DeteriorationRate(MakeSpan): 0.5365 
+  DeteriorationRate(FlowTime): 0.2512 
+  Rate(collisionPredictedinLoop): 0.8481 
+  Rate(FailedReachGoalbyCollisionShielding): 0.4587 
